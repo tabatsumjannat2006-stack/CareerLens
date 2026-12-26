@@ -1,0 +1,87 @@
+﻿<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CareerLens · Career explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#19243d;font:15px/1.5 "Segoe UI",sans-serif}
+header{background:white;border-bottom:1px solid #dde2ed}nav,main{width:min(1140px,92%);margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}nav{height:74px}strong{font-size:22px;letter-spacing:-1px}strong span{color:#6045db}small,p{color:#596680}p{margin:6px 0 18px}main{padding:34px 0}h1,h2,h3{margin:0;letter-spacing:-.04em}h1{font-size:clamp(30px,4vw,42px)}h2{font-size:21px}h3{font-size:17px;margin-top:20px}
+.grid{display:grid;grid-template-columns:36% 1fr;gap:24px;margin:26px 0;align-items:start}
+section,article{background:white;border:1px solid #e1e4ef;border-radius:20px;padding:24px;box-shadow:0 5px 18px #25355a05}
+button,input,textarea{font:inherit;border-radius:10px;border:1px solid #d7ddea;background:white;color:inherit;padding:10px;max-width:100%}button{cursor:pointer;font-weight:600}button:hover{border-color:#6348de;color:#5139bd}input,textarea{width:100%;margin:8px 0;resize:vertical}label{display:block;margin-top:18px;font-weight:600}.link{color:#6045db;border:none;padding:4px;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips>*{font-size:13px;padding:6px 10px;border-radius:8px}.on{background:#eeeaff;color:#5136bf;border-color:#ded7ff}#options{max-height:155px;overflow:auto}
+#run{background:#5c41d4;color:white;width:100%;padding:14px;border:none;margin:18px 0 6px}
+#list{display:flex;gap:8px;overflow:auto;margin:16px 0;padding-bottom:5px}#list button{white-space:nowrap;text-align:left;flex:1;padding:12px}#list b{display:block;font-size:21px}
+.hero{background:#182544;color:white;padding:24px;border-radius:17px;display:flex;align-items:center;gap:16px;justify-content:space-between}.hero p{color:#d0d8f0;margin-bottom:0}.hero h2{font-size:26px}.ring{flex:none;width:96px;height:96px;border-radius:50%;display:grid;place-items:center}.ring b{background:#182544;width:81px;height:81px;border-radius:50%;display:grid;place-items:center;font-size:23px}
+.good span{background:#def6ef;color:#096952}.gap span{background:#fff1da;color:#875017}ol{padding-left:24px}li{padding:5px}li::marker{font-weight:bold;color:#6045db}.project{background:#f2f0ff;border-radius:12px;padding:16px}details{margin:16px 0;color:#596680}summary{cursor:pointer}#notice{color:#99431e}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.grid>*{min-width:0}section,article,.hero{padding:16px}.hero{flex-wrap:wrap}}
+@media print{header,section,#list,.link,details,main>p,h1{display:none}.grid{display:block}.hero,.hero p,.ring b{color:black}article{border:0}}
+</style>
+<header><nav><strong><span>◈</span> Career<span>Lens</span></strong><small>● &nbsp; Local &amp; private</small></nav></header>
+<main><h1>Explore your career paths</h1><p>Compare your skills with 12 roles and choose what to learn next.</p>
+<div class="grid"><section>
+<div class="row"><h2>Your profile</h2><button class="link" id="sample">Load example</button><button class="link" id="clear">Clear</button></div>
+<label for="search">Skills you have</label><div id="selected" class="chips"></div>
+<input id="search" placeholder="Search skills to add…" type="search"><div id="options" class="chips"></div>
+<label for="interest">What interests you?</label>
+<textarea id="interest" maxlength="600" rows="3" placeholder="I enjoy analyzing data and building dashboards."></textarea>
+<button id="run" disabled>Find career matches &nbsp; →</button>
+<small id="status" role="status">Loading skills…</small>
+</section>
+<div><div class="row"><h2 id="heading">Career matches</h2><button id="print" class="link">Print / Save PDF</button></div>
+<div id="list"></div><article id="detail" aria-live="polite">Add skills or interests to see your matches.</article>
+<details><summary>How are scores calculated?</summary>Skills count for 70% and interest text similarity for 30%. With only one usable input it counts for 100%. Skills are equally weighted within each role. The score measures overlap with a small curated catalog and does not predict hiring chances.</details>
+</div></div></main>
+<script>
+const el=id=>document.getElementById(id)
+let skills=[], aliases={}, chosen=new Set(), rows=[], example=false, version=0
+function dirty(){
+ version++;rows=[];el('list').replaceChildren();el('detail').textContent='Select Find career matches to update your results.'
+ el('heading').textContent='Career matches';el('status').textContent=example?'Example profile loaded.':'Changes stay on this device.'
+ el('print').hidden=true
+}
+function chip(s,active){
+ let b=document.createElement('button');b.textContent=s+(active?' ×':' +');b.className=active?'on':''
+ b.onclick=()=>{active?chosen.delete(s):chosen.add(s);example=false;el('search').value='';dirty();render()}
+ return b
+}
+function render(){
+ let q=el('search').value.trim().toLowerCase()
+ el('selected').replaceChildren(...Array.from(chosen,s=>chip(s,true)))
+ let available=skills.filter(s=>!chosen.has(s)&&s.toLowerCase().includes(aliases[q]||q))
+ el('options').replaceChildren(...available.map(s=>chip(s,false)))
+ if(!available.length)el('options').textContent='No more matching skills.'
+}
+function reset(demo){
+ example=demo;chosen=new Set(demo?['Excel','SQL','Python','Data visualization']:[])
+ el('interest').value=demo?'Find patterns in business data and explain trends with dashboards.':''
+ el('search').value='';dirty();render();if(demo)analyze()
+}
+function show(index){
+ let r=rows[index]
+ el('list').replaceChildren(...rows.map((item,i)=>{
+ let b=document.createElement('button');b.className=i===index?'on':''
+ b.innerHTML=item.name+'<b>'+item.score+'%</b>';b.onclick=()=>show(i);return b}))
+ const tags=a=>a.map(s=>'<span>'+s+'</span>').join('')
+ el('detail').innerHTML=`<div class="hero"><div> MATCH #${index+1}<h2>${r.name}</h2><p>${r.desc}</p></div><div class="ring" style="background:conic-gradient(#71e4ca ${r.score}%,#384765 0)"><b>${r.score}%</b></div></div>
+ <h3>Skills matched · ${r.have.length} of ${r.have.length+r.missing.length}</h3><div class="chips good">${tags(r.have)||'No matching skills selected yet.'}</div>
+ <h3>Skill gaps</h3><div class="chips gap">${tags(r.missing)||'All listed skills covered.'}</div>
+ ${r.missing.length?'<h3>Suggested learning order</h3><ol>'+r.missing.map(s=>'<li>Practice <b>'+s+'</b> — '+tips[s]+'.</li>').join('')+'</ol>':''}
+ <div class="project"><b>Portfolio project</b><br>${r.project}</div>`
+}
+async function analyze(){
+ const v=++version
+ try{
+ const response=await fetch('/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skills:[...chosen],interests:el('interest').value})})
+ const result=await response.json();if(v!==version)return
+ if(!response.ok)throw Error()
+ rows=result;el('print').hidden=!rows.length
+ el('heading').textContent=example?'Example matches':'Your matches'
+ if(rows.length){show(0);el('list').scrollLeft=0;el('status').textContent=(example?'Example profile · ':'')+rows.length+' matching roles. Select a role to explore.'}
+ else{dirty();el('detail').textContent='Choose a listed skill or try specific interests like design, security or data.'}
+ }catch{if(v===version)el('status').textContent='Connection failed. Restart the app and try again.'}
+}
+const tips={
+Excel:'summarize sales with a pivot table',SQL:'join two tables and group the results',Statistics:'compare averages and spread across groups','Data visualization':'chart a trend and annotate its main change',Python:'clean a CSV and summarize it','Machine learning':'evaluate a classifier on held-out data',Git:'merge a feature branch',APIs:'send a request and parse JSON',Docker:'package a small application',Cloud:'diagram a hosted application',HTML:'structure a semantic form',CSS:'build a responsive grid',JavaScript:'filter a list on input',React:'create a reusable search component',Accessibility:'test keyboard navigation','User research':'write five open-ended interview questions',Wireframing:'sketch a sign-up flow',Figma:'build a component library',Prototyping:'link three interactive screens',Communication:'present a one-minute project summary',Roadmapping:'prioritize features by impact',Analytics:'calculate a conversion rate',Agile:'write stories for a sprint',Linux:'inspect local file permissions',Networking:'diagram a home network',Monitoring:'plot application response times','Security fundamentals':'identify risks in a sample app','Log analysis':'group sample errors by time',Testing:'write boundary test cases','Test automation':'automate a regression check',Copywriting:'draft two campaign headlines',SEO:'review page titles and headings','Social media':'draft a weekly content calendar','Process mapping':'draw a workflow with decision points'}
+el('search').oninput=render;el('interest').oninput=()=>{example=false;dirty()}
+el('run').onclick=analyze;el('sample').onclick=()=>reset(true);el('clear').onclick=()=>reset(false);el('print').onclick=()=>window.print()
+fetch('/skills').then(r=>r.json()).then(data=>{skills=data.skills;aliases=data.aliases;el('run').disabled=false;reset(true)}).catch(()=>el('status').textContent='Launch with Start.cmd to connect to Python.')
+</script></html>
